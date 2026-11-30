@@ -141,6 +141,15 @@ BEGIN
   DELETE FROM public.notifications;
   DELETE FROM public.audit_log;
   UPDATE public.projects SET budget_alert_level = 0;
+  -- إعادة زرع إعدادات الشركة بعد كل reset: الـ reset بيمسح كل جداول public
+  -- (ومنها company_settings) وdemo_seed ما كانش بيرجعها، فالباقة كانت بترجع
+  -- «بلا حد» بعد كل ساعة. باقة الديمو basic (3 مشاريع / 10 مستخدمين).
+  -- الحارس: لو 018 لسه ما اتطبقتش والجدول مش موجود، نتخطى من غير ما نكسر الـ seed.
+  IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'company_settings') THEN
+    INSERT INTO public.company_settings (id, plan, max_projects, max_users)
+    VALUES (true, 'basic', 3, 10)
+    ON CONFLICT (id) DO UPDATE SET plan = 'basic', max_projects = 3, max_users = 10;
+  END IF;
   x := NULL;
 END $$;
 
@@ -162,3 +171,4 @@ REVOKE ALL ON FUNCTION public.demo_seed(), public.demo_reset() FROM PUBLIC, anon
 SELECT public.demo_reset();
 SELECT cron.unschedule('demo-reset') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'demo-reset');
 SELECT cron.schedule('demo-reset', '0 * * * *', 'SELECT public.demo_reset()');
+
