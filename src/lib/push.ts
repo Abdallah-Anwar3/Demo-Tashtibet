@@ -27,7 +27,8 @@ export type PushState =
   | "on"
   | "denied"
   | "install-first"
-  | "unsupported";
+  | "unsupported"
+  | "no-vapid-key";
 
 const flag = (on: boolean) => {
   try {
@@ -70,7 +71,10 @@ async function register(sub: PushSubscription) {
 
 /** What the toggle should show on this device. Also re-registers an existing subscription for the signed-in user. */
 export async function pushState(): Promise<PushState> {
-  if (!KEY) return "unsupported";
+  // No VAPID public key in this build: push can never work. Report it as its
+  // own state (instead of a generic "unsupported") so the UI can tell the
+  // admin exactly what is missing instead of hiding the button silently.
+  if (!KEY) return "no-vapid-key";
   if (isIOS() && !isStandalone()) return "install-first"; // iOS only allows push for an installed PWA
   if (
     !("serviceWorker" in navigator) ||
@@ -98,7 +102,7 @@ export async function pushState(): Promise<PushState> {
 }
 
 export async function enablePush(): Promise<PushState> {
-  if (!KEY) return "unsupported";
+  if (!KEY) return "no-vapid-key";
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "off";
   const reg = await readyWithTimeout();

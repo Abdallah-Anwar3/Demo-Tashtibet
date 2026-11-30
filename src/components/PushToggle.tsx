@@ -21,6 +21,21 @@ export function PushToggle() {
 
   if (st === "loading" || st === "unsupported") return null;
 
+  const row = "w-full border-t border-line px-4 py-2.5 text-start text-xs";
+  if (st === "no-vapid-key") {
+    // The public VAPID key (VITE_VAPID_PUBLIC_KEY) is missing from this build,
+    // so the enable button can never work. Say so plainly for the admin
+    // instead of hiding the button with no explanation.
+    if (!isAdmin) return null;
+    return (
+      <p className={`${row} text-muted`}>
+        إشعارات الموبايل غير مضبوطة: مفتاح VAPID العام (VITE_VAPID_PUBLIC_KEY)
+        غير موجود في إعدادات النشر. أضفه في Vercel (نفس المفتاح العام المسجّل في
+        Supabase) ثم أعد النشر.
+      </p>
+    );
+  }
+
   const run = async (fn: () => Promise<PushState | void>) => {
     setBusy(true);
     try {
@@ -46,7 +61,6 @@ export function PushToggle() {
     }
   };
 
-  const row = "w-full border-t border-line px-4 py-2.5 text-start text-xs";
   if (st === "install-first")
     return (
       <p className={`${row} text-muted`}>

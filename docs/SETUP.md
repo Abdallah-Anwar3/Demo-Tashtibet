@@ -12,7 +12,7 @@ Two experiences share one codebase:
 
 1. Create a project at supabase.com.
 2. SQL Editor: run these files **in order**
-   `supabase/migrations/001_schema.sql` → `002_admin_security.sql` → `003_server_side_rules.sql` → `004_features_and_hardening.sql` → `005_client_portal.sql` → `006_client_extras.sql` → `007_weekly_report_cron.sql` → `008_push_and_approvals.sql` → `009_schedule_suppliers_inventory_finance.sql` → `010_documents.sql` → `011_supplier_payments_performance.sql` → `012_project_whatsapp_group.sql` → `013_boq_quotes_changes_subcontracts_reminders.sql` → `014_project_finance_group.sql` → `015_progress_managers_only.sql` → `016_lock_payroll_and_cron_secret.sql` → `017_custody_returns.sql` → `018_plan_limits.sql` (حدود الباقات + حالة التقرير الأسبوعي) → `019_report_photos_rls.sql` (صلاحيات صور التقارير والإيصالات) → `020_expenses_total.sql` (دالة `expenses_total` لمجموع المصروفات) → `021_receipts_limit.sql` (رفع حد حجم الملف إلى 10MB في باكتَي `receipts` و`site-reports`).
+   `supabase/migrations/001_schema.sql` → `002_admin_security.sql` → `003_server_side_rules.sql` → `004_features_and_hardening.sql` → `005_client_portal.sql` → `006_client_extras.sql` → `007_weekly_report_cron.sql` → `008_push_and_approvals.sql` → `009_schedule_suppliers_inventory_finance.sql` → `010_documents.sql` → `011_supplier_payments_performance.sql` → `012_project_whatsapp_group.sql` → `013_boq_quotes_changes_subcontracts_reminders.sql` → `014_project_finance_group.sql` → `015_progress_managers_only.sql` → `016_lock_payroll_and_cron_secret.sql` → `017_custody_returns.sql` → `018_plan_limits.sql` (حدود الباقات + حالة التقرير الأسبوعي) → `019_report_photos_rls.sql` (صلاحيات صور التقارير والإيصالات) → `020_expenses_total.sql` (دالة `expenses_total` لمجموع المصروفات) → `021_receipts_limit.sql` (رفع حد حجم الملف إلى 10MB في باكتَي `receipts` و`site-reports`) → `022_vendor_plan_limits.sql` (الباقة مصدر الحقيقة الوحيد للحدود؛ مزامنة تلقائية وقفل تعديلها من التطبيق).
    (استبدل العنصر النائب `YOUR_PROJECT_REF` بمرجع مشروعك داخل 007 و008 و016 و018 أولاً — أو استخدم `scripts/bundle-migrations.mjs --ref <ref>` الذي يجمّعها ويستبدله تلقائياً.)
 3. Deploy the account-management function (needs the Supabase CLI):
    ```
@@ -123,6 +123,14 @@ Not built: English interface (every screen would change; do it as a separate tas
 
 Each company has one plan, stored in a single row of the `company_settings` table (migration 018): `plan` (`basic` / `pro` / `full`), `max_projects` and `max_users` (`NULL` = unlimited). The default is `full` with no limits, so existing projects are unaffected.
 
+The plan is the single source of truth for the limits (migration 022): a trigger derives `max_projects`/`max_users` from `plan` on every insert or plan change (basic 3/10, pro 7/20, full unlimited), so the two can never drift apart. Limits are vendor-controlled: the company admin sees the plan and current usage read-only on the Settings page (`/admin/settings`) and cannot change them from the app. To change a company's plan, the vendor runs in SQL Editor:
+
+```sql
+update public.company_settings set plan = 'basic' where id = true;
+```
+
+— the trigger fills in the matching limits automatically. `update_company_settings` now refuses limit changes from the app.
+
 | Plan  | Max projects | Max users |
 | ----- | ------------ | --------- |
 | basic | 3            | 10        |
@@ -133,7 +141,7 @@ Enforcement is in the database, not only in the UI:
 
 - **Projects**: the `trg_project_limit` trigger on `projects` (migration 018) refuses a new project once the number of active projects reaches `max_projects`.
 - **Users**: the `admin-users` Edge Function counts active profiles before creating an account and returns 403 (`وصلت الشركة إلى الحد الأقصى لعدد المستخدمين في باقتها…`) when the limit is reached. Databases without migration 018 skip this check.
-- **Editing limits**: an admin changes them from the Settings page (`/admin/settings`); the `update_company_settings` RPC refuses a limit below the current count of active projects/users.
+- **Editing limits**: limits are vendor-controlled (migration 022) — an admin sees them read-only on the Settings page (`/admin/settings`); changing a plan is done by the vendor from SQL Editor (see above), never from the app.
 - **New company setup**: `node scripts/new-company.mjs --plan basic|pro|full` writes the matching limits into `all-migrations.sql` (and `brand.ts`).
 
 ## Weekly report checklist

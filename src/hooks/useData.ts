@@ -360,24 +360,6 @@ export const useSaveProject = () =>
     ["projects"],
   );
 
-export const useUpdateCompanySettings = () =>
-  useInvalidating(
-    async ({
-      p_max_projects,
-      p_max_users,
-    }: {
-      p_max_projects: number | null;
-      p_max_users: number | null;
-    }) => {
-      const { error } = await supabase.rpc("update_company_settings", {
-        p_max_projects,
-        p_max_users,
-      });
-      if (error) throw new Error(error.message);
-    },
-    ["company-settings"],
-  );
-
 export const useCalculatePayroll = () =>
   useInvalidating(
     async ({ month, year }: { month: number; year: number }) => {
