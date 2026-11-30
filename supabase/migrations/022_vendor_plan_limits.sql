@@ -42,10 +42,11 @@ CREATE TRIGGER trg_sync_plan_limits
   FOR EACH ROW EXECUTE FUNCTION public.trg_sync_plan_limits();
 
 -- ============ تصحيح الصفوف الموجودة (باقة بلا حدود مطابقة) ============
-UPDATE public.company_settings s
-SET max_projects = l.max_projects,
-    max_users = l.max_users
-FROM public.company_plan_limits(s.plan) l;
+-- ملاحظة: لا يمكن استدعاء دالة بعمود من الجدول نفسه داخل FROM في UPDATE
+-- (Postgres يرفض ذلك بالخطأ 42P10)، لذا التصحيح هنا بـ CASE مباشرة.
+UPDATE public.company_settings
+SET max_projects = CASE plan WHEN 'basic' THEN 3 WHEN 'pro' THEN 7 ELSE NULL END,
+    max_users = CASE plan WHEN 'basic' THEN 10 WHEN 'pro' THEN 20 ELSE NULL END;
 
 -- ============ قفل تعديل الحدود من التطبيق ============
 -- الدالة القديمة update_company_settings(int, int) كانت تتيح لمدير الشركة
