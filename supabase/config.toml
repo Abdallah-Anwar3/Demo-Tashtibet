@@ -1,0 +1,10 @@
+# verify_jwt=false for functions called WITHOUT a user JWT (DB trigger / pg_cron).
+[functions.send-push]
+verify_jwt = false
+[functions.send-weekly-report]
+verify_jwt = false
+# These two need the caller's JWT, keep verification on.
+[functions.admin-users]
+verify_jwt = true
+[functions.send-client-update]
+verify_jwt = true

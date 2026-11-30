@@ -27,6 +27,8 @@ export async function compressImage(file: File | Blob): Promise<Blob> {
   }
 }
 
+const MAX_FILE_MB = 10; // must match migration 021_receipts_limit.sql
+
 /**
  * Compress and upload. Buckets are PRIVATE, so we return storage *paths*
  * (saved in the DB) and turn them into short-lived signed URLs when displaying.
@@ -40,13 +42,26 @@ export async function uploadImages(
   const paths: string[] = [];
   for (const file of files) {
     const body = await compressImage(file);
+    if (body.size > MAX_FILE_MB * 1024 * 1024) {
+      throw new Error(`الملف أكبر من الحد المسموح به (${MAX_FILE_MB}MB)`);
+    }
     const isPdf = body.type === "application/pdf";
     const path = `${prefix}/${newId()}.${isPdf ? "pdf" : "jpg"}`;
     const { error } = await supabase.storage.from(bucket).upload(path, body, {
       contentType: isPdf ? "application/pdf" : "image/jpeg",
       upsert: false,
     });
-    if (error) throw new Error(`فشل رفع الصورة: ${error.message}`);
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (
+        msg.includes("exceeded") ||
+        msg.includes("too large") ||
+        msg.includes("file size")
+      ) {
+        throw new Error(`الملف أكبر من الحد المسموح به (${MAX_FILE_MB}MB)`);
+      }
+      throw new Error(`فشل رفع الصورة: ${error.message}`);
+    }
     paths.push(path);
   }
   return paths;

@@ -2,7 +2,7 @@
 
 A progressive web app for running **interior-finishing projects**, in Arabic with full RTL support. It connects the office, the people on site, and the client in one system.
 
-**Live demo:** https://demo-tashtibet.vercel.app (fake accounts and fake data, reset nightly)
+**Live demo:** https://demo-tashtibet.vercel.app (fake accounts and fake data, reset hourly)
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -13,39 +13,45 @@ A progressive web app for running **interior-finishing projects**, in Arabic wit
 
 ## Three experiences, one codebase
 
-| Role | Route | What they get |
-| --- | --- | --- |
+| Role                        | Route      | What they get                                                                                    |
+| --------------------------- | ---------- | ------------------------------------------------------------------------------------------------ |
 | **Admin / Project manager** | `/admin/*` | Dashboard, projects, expenses, payroll, suppliers, finance reports, audit log, team and accounts |
-| **Site engineer** | `/app/*` | Mobile-first app for daily reports with photos, expenses, and attendance check-in/out |
-| **Client** | `/client` | Progress, budget vs. spend, payments, daily updates, requests and stage approval |
+| **Site engineer**           | `/app/*`   | Mobile-first app for daily reports with photos, expenses, and attendance check-in/out            |
+| **Client**                  | `/client`  | Progress, budget vs. spend, payments, daily updates, requests and stage approval                 |
 
 ## Features
 
 **Project management**
+
 - Project page with stages, progress %, budget bar, stage history, photo gallery, reports, expenses and attendance
 - Timeline (Gantt-style, late items in red), inventory (in / issue / waste with low-stock alerts), and documents with before/after photos
 - Quotes, bill of quantities, change orders, and subcontracts
 - Budget alerts at 80% and 100%
 
 **Field work**
+
 - Offline-first daily reports and expenses: saved locally first, then synced when the connection returns
 - Attendance with server-side time and geofence checks, so a phone clock cannot be faked
 
 **Finance**
+
 - Custody (petty cash) balances managed by database triggers
 - Payroll calculated on the server from verified field days
 - Suppliers, invoices, supplier payments, and per-project budget vs. spent vs. collected
-- CSV export, printable reports, and a full JSON backup
+- CSV export, printable reports, and a ZIP backup of CSV tables (photos/receipts not included)
 
 **Client portal**
+
 - Sees only the projects linked to their account
 - Payment schedule, requests and chat with the company, 1-5 star rating of finished stages, and stage approval or change requests
 - Daily update e-mails and a weekly summary report
 
 **Platform**
+
 - Installable PWA with Web Push notifications and a live notification bell
 - Audit log for sensitive actions
 - White-label ready: brand and feature plans are configured in `src/config/brand.ts` (see [WHITE_LABEL.md](WHITE_LABEL.md))
+- Plan limits enforced in the database: basic 3 projects / 10 users, pro 7 / 20, full unlimited (editable in `/admin/settings`)
 
 ## Design decisions
 
@@ -57,14 +63,14 @@ A progressive web app for running **interior-finishing projects**, in Arabic wit
 
 ## Tech stack
 
-| Layer | Tools |
-| --- | --- |
-| UI | React 18, TypeScript, Vite, Tailwind CSS, React Router, lucide-react |
-| Data fetching | TanStack Query, Zod |
-| Offline / PWA | Dexie (IndexedDB), vite-plugin-pwa, Workbox |
-| Backend | Supabase: Postgres (17 SQL migrations), Auth, Storage, Realtime, Edge Functions, pg_cron |
-| E-mail and push | Resend, Web Push (VAPID) |
-| Hosting | Vercel |
+| Layer           | Tools                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| UI              | React 18, TypeScript, Vite, Tailwind CSS, React Router, lucide-react                     |
+| Data fetching   | TanStack Query, Zod                                                                      |
+| Offline / PWA   | Dexie (IndexedDB), vite-plugin-pwa, Workbox                                              |
+| Backend         | Supabase: Postgres (21 SQL migrations), Auth, Storage, Realtime, Edge Functions, pg_cron |
+| E-mail and push | Resend, Web Push (VAPID)                                                                 |
+| Hosting         | Vercel                                                                                   |
 
 ## Project structure
 

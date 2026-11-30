@@ -39,6 +39,24 @@ const flag = (on: boolean) => {
   }
 };
 
+/** navigator.serviceWorker.ready can hang forever on a flaky connection — fail fast instead. */
+async function readyWithTimeout(ms = 8000): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_resolve, reject) =>
+      setTimeout(
+        () =>
+          reject(
+            new Error(
+              "تعذّر تفعيل خدمة الإشعارات (انتهت المهلة). تأكد من الاتصال وأعد تحميل الصفحة ثم حاول مجدداً.",
+            ),
+          ),
+        ms,
+      ),
+    ),
+  ]);
+}
+
 async function register(sub: PushSubscription) {
   const j = sub.toJSON();
   const { error } = await supabase.rpc("register_push", {
@@ -65,7 +83,7 @@ export async function pushState(): Promise<PushState> {
     return "denied";
   }
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await readyWithTimeout();
     const sub = await reg.pushManager.getSubscription();
     if (sub && Notification.permission === "granted") {
       await register(sub);
@@ -83,7 +101,7 @@ export async function enablePush(): Promise<PushState> {
   if (!KEY) return "unsupported";
   const perm = await Notification.requestPermission();
   if (perm !== "granted") return perm === "denied" ? "denied" : "off";
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await readyWithTimeout();
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({
@@ -96,7 +114,7 @@ export async function enablePush(): Promise<PushState> {
 }
 
 export async function disablePush(): Promise<void> {
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await readyWithTimeout();
   const sub = await reg.pushManager.getSubscription();
   if (sub) {
     await supabase.rpc("unregister_push", { p_endpoint: sub.endpoint });

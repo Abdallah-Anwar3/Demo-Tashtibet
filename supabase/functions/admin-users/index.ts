@@ -68,15 +68,13 @@ Deno.serve(async (req) => {
     entityId: string,
     details: Record<string, unknown>,
   ) =>
-    admin
-      .from("audit_log")
-      .insert({
-        actor_id: user.id,
-        action,
-        entity: "profiles",
-        entity_id: entityId,
-        details,
-      });
+    admin.from("audit_log").insert({
+      actor_id: user.id,
+      action,
+      entity: "profiles",
+      entity_id: entityId,
+      details,
+    });
 
   // True when `exceptId` is not the only remaining active admin
   const otherAdminExists = async (exceptId: string) => {
@@ -135,6 +133,31 @@ Deno.serve(async (req) => {
       const role = b.role ?? "site_engineer";
       if (!ROLES.includes(role)) return json({ error: "دور غير صالح" }, 400);
 
+      // حدود الباقة: عدد المستخدمين النشطين (migration 018 — company_settings).
+      // قواعد البيانات القديمة بدون هذا الجدول تستمر بالعمل: أي خطأ هنا يتخطى الفحص.
+      try {
+        const { data: settings, error: sErr } = await admin
+          .from("company_settings")
+          .select("max_users")
+          .single();
+        if (!sErr && settings && settings.max_users !== null) {
+          const { count } = await admin
+            .from("profiles")
+            .select("id", { count: "exact", head: true })
+            .eq("is_active", true);
+          if ((count ?? 0) >= settings.max_users) {
+            return json(
+              {
+                error: `وصلت الشركة إلى الحد الأقصى لعدد المستخدمين في باقتها (${settings.max_users}). للترقية تواصل مع الإدارة.`,
+              },
+              403,
+            );
+          }
+        }
+      } catch {
+        // لا يوجد جدول company_settings بعد — تجاهل الفحص
+      }
+
       const { data, error } = await admin.auth.admin.createUser({
         email,
         password: b.password,
@@ -160,16 +183,14 @@ Deno.serve(async (req) => {
       }
       if (role === "site_engineer") {
         const opening = num(b.opening_custody) ?? 0;
-        await admin
-          .from("custody_wallets")
-          .upsert(
-            {
-              engineer_id: id,
-              total_disbursed: opening,
-              current_balance: opening,
-            },
-            { onConflict: "engineer_id" },
-          );
+        await admin.from("custody_wallets").upsert(
+          {
+            engineer_id: id,
+            total_disbursed: opening,
+            current_balance: opening,
+          },
+          { onConflict: "engineer_id" },
+        );
         await syncProjects(id, b.project_ids ?? []);
       }
       if (role === "client") await syncClientProjects(id, b.project_ids ?? []);

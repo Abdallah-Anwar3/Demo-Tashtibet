@@ -16,6 +16,7 @@ import type {
   ClientProject,
   ClientUpdate,
   ClientRequest,
+  CompanySettings,
   CustodyWallet,
   DailyReport,
   Expense,
@@ -59,6 +60,17 @@ export const useTeam = () =>
       unwrap<Profile[]>(
         await supabase.from("profiles").select("*").order("created_at"),
       ),
+  });
+
+/** Company plan + project/user limits (single row, or null). */
+export const useCompanySettings = () =>
+  useQuery({
+    queryKey: ["company-settings"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_company_settings");
+      if (error) throw new Error(error.message);
+      return (data ?? null) as CompanySettings | null;
+    },
   });
 
 export const useWallets = () =>
@@ -157,27 +169,30 @@ export const useExpensesPage = (f: ExpenseQuery, page: number) =>
     },
   });
 
-/** Total of ALL matching expenses (not only the visible page), rejected excluded. */
+/** Total of ALL matching expenses (not only the visible page), computed server-side. */
 export const useExpensesTotal = (f: ExpenseQuery) =>
   useQuery({
     queryKey: ["expenses-total", f],
     queryFn: async () => {
-      const rows = unwrap<Pick<Expense, "amount" | "status">[]>(
-        await applyExpenseFilters(
-          supabase.from("expenses").select("amount,status").limit(10000),
-          f,
-        ),
-      );
-      return rows
-        .filter((r) => r.status !== "rejected")
-        .reduce((s, r) => s + Number(r.amount), 0);
+      const { data, error } = await supabase.rpc("expenses_total", {
+        p_project_id: f.projectId ?? null,
+        p_engineer_id: f.engineerId ?? null,
+        p_category: f.category ?? null,
+        p_status: f.status ?? null,
+        p_from: f.from ?? null,
+        p_to: f.to ? `${f.to}T23:59:59` : null,
+        p_q: f.q?.trim() ? `%${f.q.trim()}%` : null,
+      });
+      if (error) throw new Error(error.message);
+      return Number(data ?? 0);
     },
   });
 
-/** Every matching row (up to 10,000) for CSV export. */
+/** Every matching row for CSV export — fetched page by page (1000 rows at a time) with no fixed cap. */
 export async function fetchAllExpenses(f: ExpenseQuery): Promise<Expense[]> {
   const out: Expense[] = [];
-  for (let from = 0; from < 10000; from += 1000) {
+  // التصدير يُجلب على صفحات من 1000 صف حتى تنتهي النتائج، مع حد أمان 200000 صف.
+  for (let from = 0; from < 200000; from += 1000) {
     const rows = unwrap<Expense[]>(
       await applyExpenseFilters(
         supabase
@@ -343,6 +358,24 @@ export const useSaveProject = () =>
       if (r.error) throw new Error(r.error.message);
     },
     ["projects"],
+  );
+
+export const useUpdateCompanySettings = () =>
+  useInvalidating(
+    async ({
+      p_max_projects,
+      p_max_users,
+    }: {
+      p_max_projects: number | null;
+      p_max_users: number | null;
+    }) => {
+      const { error } = await supabase.rpc("update_company_settings", {
+        p_max_projects,
+        p_max_users,
+      });
+      if (error) throw new Error(error.message);
+    },
+    ["company-settings"],
   );
 
 export const useCalculatePayroll = () =>

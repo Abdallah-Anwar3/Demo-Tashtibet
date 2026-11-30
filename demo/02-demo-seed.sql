@@ -22,6 +22,10 @@ DECLARE
   yr int := extract(year FROM (current_date - interval '1 month'))::int;
   rec record; x uuid;
 BEGIN
+  -- حارس أمان: لا تشغّل ملف الديمو على مشروع فيه بيانات حقيقية.
+  -- (قاعدة بيانات الديمو فقط هي التي تحتوي على جدول demo_marker؛ المشروع الحقيقي لا يحتوي عليه)
+  IF NOT EXISTS (SELECT 1 FROM public.demo_marker) AND (EXISTS (SELECT 1 FROM public.projects) OR EXISTS (SELECT 1 FROM public.profiles)) THEN RAISE EXCEPTION 'بيانات حقيقية موجودة — لا تشغّل ملف الديمو على مشروع حقيقي'; END IF;
+
   -- ---------- accounts ----------
   FOR rec IN SELECT * FROM (VALUES
       (u_admin, 'admin@demo.test',   'أحمد المدير (تجريبي)',    'admin',          0::numeric,    0::numeric),

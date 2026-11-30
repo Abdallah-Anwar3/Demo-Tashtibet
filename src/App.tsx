@@ -13,6 +13,7 @@ const Dashboard = lazy(() => import("@/pages/admin/Dashboard"));
 const Projects = lazy(() => import("@/pages/admin/Projects"));
 const ProjectDetail = lazy(() => import("@/pages/admin/ProjectDetail"));
 const Audit = lazy(() => import("@/pages/admin/Audit"));
+const Settings = lazy(() => import("@/pages/admin/Settings"));
 const Suppliers = lazy(() => import("@/pages/admin/Suppliers"));
 const Finance = lazy(() => import("@/pages/admin/Finance"));
 const Performance = lazy(() => import("@/pages/admin/Performance"));
@@ -123,6 +124,14 @@ export default function App() {
             element={
               <Guard allow="admin">
                 <Audit />
+              </Guard>
+            }
+          />
+          <Route
+            path="settings"
+            element={
+              <Guard allow="admin">
+                <Settings />
               </Guard>
             }
           />

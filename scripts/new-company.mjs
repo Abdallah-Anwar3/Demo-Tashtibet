@@ -3,7 +3,7 @@
 //   node scripts/new-company.mjs --slug acme --name "Acme Group" --short "Acme" --tagline "شعارنا" \
 //        --color "#0b3d2e" --whatsapp 01012345678 [--facebook URL --instagram URL --tiktok URL] [--ref SUPABASE_PROJECT_REF] [--plan basic|pro|full] [--hide-developer]
 // شغّله على نسخة جديدة من مجلد المشروع (لا تشغّله على نسخة شركة شغّالة).
-// يعمل: 1) يعدّل src/config/brand.ts  2) يجمّع المايجريشنز في ملف SQL واحد
+// يعمل: 1) يعدّل src/config/brand.ts  2) يجمّع المايجريشنز في ملف SQL واحد مع بذرة حدود الباقة (company_settings)
 //       3) يولّد مفاتيح VAPID جديدة  4) يكتب .env.local ونص الـ secrets وقائمة الخطوات في clients/<slug>/
 import {
   readFileSync,
@@ -110,16 +110,26 @@ const migDir = join(root, "supabase/migrations");
 const files = readdirSync(migDir)
   .filter((f) => /^\d+.*\.sql$/.test(f))
   .sort();
-// 007 و008 فيهما رابط مشروع Supabase الأصلي: نستبدله بمرجع مشروع الشركة الجديدة (Project Settings → General → Reference ID)
+// 007 و008 و016 و018 فيها رابط مشروع Supabase الأصلي (العنصر النائب YOUR_PROJECT_REF): نستبدله بمرجع مشروع الشركة الجديدة (Project Settings → General → Reference ID)
 const ref = args.ref ? String(args.ref) : "YOUR_PROJECT_REF";
 if (!/^[a-z0-9_]{6,40}$/i.test(ref)) {
   console.error("--ref غير صالح");
   process.exit(1);
 }
-const bundle = files
+let bundle = files
   .map((f) => `-- ===== ${f} =====\n${readFileSync(join(migDir, f), "utf8")}`)
   .join("\n\n")
-  .replaceAll("rragdyhfitbckoznomxm", ref);
+  .replaceAll("YOUR_PROJECT_REF", ref);
+// حدود الباقة: بذرة جدول company_settings (migration 018) حسب --plan (الافتراضي full)
+const plan = args.plan ? String(args.plan) : "full";
+const PLAN_LIMITS = {
+  basic: { max_projects: 3, max_users: 10 },
+  pro: { max_projects: 7, max_users: 20 },
+  full: { max_projects: null, max_users: null },
+};
+const limits = PLAN_LIMITS[plan];
+const sqlVal = (v) => (v === null ? "NULL" : String(v));
+bundle += `\n\n-- ===== حدود الباقة (${plan}) — من سكربت new-company.mjs =====\nUPDATE public.company_settings SET plan = '${plan}', max_projects = ${sqlVal(limits.max_projects)}, max_users = ${sqlVal(limits.max_users)} WHERE id = true;\n`;
 writeFileSync(join(out, "all-migrations.sql"), bundle);
 if (ref === "YOUR_PROJECT_REF")
   console.log(
@@ -146,7 +156,8 @@ writeFileSync(
 );
 writeFileSync(
   join(out, "CHECKLIST.md"),
-  `# تركيب ${name} (${slug})\n\n- [x] الهوية في src/config/brand.ts (تم بالسكربت)\n- [ ] استبدل الشعار: python scripts/make_brand_assets.py logo.png "${color ?? "#16213e"}"\n- [ ] الألوان في src/index.css لو لازم\n- [ ] مشروع Supabase جديد → SQL Editor → الصق all-migrations.sql وشغّله\n- [ ] انشر الـ Edge Functions: admin-users, send-client-update, send-weekly-report, send-push (بدون JWT verification لـ send-push)\n- [ ] ضع الـ secrets من SECRETS-DO-NOT-SHARE.txt في Supabase\n- [ ] أنشئ أول مستخدم وغيّر دوره في profiles إلى admin\n- [ ] Auth → URL Configuration: Site URL + <الرابط>/reset-password، وفعّل Leaked password protection\n- [ ] Vercel: مشروع جديد، متغيرات VITE_* من .env.local، ثم Deploy\n- [ ] جرّب: دخول، إنشاء مشروع، تقرير بصور، إشعار، حساب عميل وزر جروب الواتساب\n\nالسكربت لم يشغّل أي شيء على Supabase أو Vercel — هذه خطوات يدوية.\n`,
+  `# تركيب ${name} (${slug})\n\n- [x] الهوية في src/config/brand.ts (تم بالسكربت)\n- [ ] استبدل الشعار: python scripts/make_brand_assets.py logo.png "${color ?? "#16213e"}"\n- [ ] الألوان في src/index.css لو لازم\n- [ ] مشروع Supabase جديد → SQL Editor → الصق all-migrations.sql وشغّله\n- [ ] انشر الـ Edge Functions: admin-users, send-client-update, send-weekly-report, send-push (send-weekly-report و send-push بدون JWT verification: --no-verify-jwt)
+- [ ] اختبر التقرير الأسبوعي: فعّل دومين موثّق في Resend (RESEND_API_KEY + MAIL_FROM) واستدعِ الدالة يدوياً مع x-cron-secret\n- [ ] ضع الـ secrets من SECRETS-DO-NOT-SHARE.txt في Supabase\n- [ ] أنشئ أول مستخدم وغيّر دوره في profiles إلى admin\n- [ ] Auth → URL Configuration: Site URL + <الرابط>/reset-password، وفعّل Leaked password protection\n- [ ] Vercel: مشروع جديد، متغيرات VITE_* من .env.local، ثم Deploy\n- [ ] جرّب: دخول، إنشاء مشروع، تقرير بصور، إشعار، حساب عميل وزر جروب الواتساب\n\nالسكربت لم يشغّل أي شيء على Supabase أو Vercel — هذه خطوات يدوية.\n`,
 );
 
 console.log(

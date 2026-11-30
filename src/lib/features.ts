@@ -28,7 +28,7 @@ const PLANS: Record<PlanId, Record<FeatureKey, boolean>> = {
     suppliers: true,
     documents: true,
     contact: true,
-    finance: false,
+    finance: true,
     performance: false,
   },
   full: {

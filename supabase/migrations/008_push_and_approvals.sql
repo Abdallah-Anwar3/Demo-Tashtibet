@@ -1,5 +1,8 @@
 -- 008: Web Push subscriptions, client notifications, and client stage approvals.
--- Needs pg_net (enabled in 007). Replace rragdyhfitbckoznomxm with your project ref if different.
+-- Needs pg_net (enabled in 007).
+-- مهم: استبدل YOUR_PROJECT_REF بمرجع مشروعك (Supabase → Project Settings → General → Reference ID)
+-- قبل التشغيل، أو استخدم scripts/new-company.mjs / scripts/bundle-migrations.mjs فهما يستبدلان
+-- YOUR_PROJECT_REF تلقائياً.
 
 -- ============ push subscriptions (written only through the RPCs below) ============
 CREATE TABLE public.push_subscriptions (
@@ -34,6 +37,18 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.register_push(text,text,text,text), public.unregister_push(text) FROM PUBLIC, anon;
 GRANT  EXECUTE ON FUNCTION public.register_push(text,text,text,text), public.unregister_push(text) TO authenticated;
 
+-- ============ push delivery log: every failed push attempt is recorded here ============
+-- (سجل محاولات إرسال الإشعارات الفاشلة — حتى لا يضيع فشل الإرسال بصمت)
+CREATE TABLE public.push_delivery_log (
+  id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  notification_id uuid,
+  attempted_at    timestamptz NOT NULL DEFAULT now(),
+  ok              boolean NOT NULL DEFAULT false,
+  error           text
+);
+ALTER TABLE public.push_delivery_log ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.push_delivery_log FROM anon, authenticated;
+
 -- ============ push delivery: every new notification is sent once by the send-push Edge Function ============
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS pushed_at timestamptz;
 
@@ -42,10 +57,14 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   BEGIN
     PERFORM net.http_post(
-      url := 'https://rragdyhfitbckoznomxm.supabase.co/functions/v1/send-push',
+      url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-push',
       headers := '{"Content-Type": "application/json"}'::jsonb,
       body := jsonb_build_object('id', NEW.id));
-  EXCEPTION WHEN OTHERS THEN NULL;  -- a push failure must never block the business transaction
+  EXCEPTION WHEN OTHERS THEN
+    -- a push failure must never block the business transaction, but it must be recorded
+    INSERT INTO public.push_delivery_log (notification_id, ok, error)
+    VALUES (NEW.id, false, SQLERRM);
+    RAISE WARNING 'push failed for %: %', NEW.id, SQLERRM;
   END;
   RETURN NEW;
 END $$;

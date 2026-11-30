@@ -12,7 +12,8 @@ Two experiences share one codebase:
 
 1. Create a project at supabase.com.
 2. SQL Editor: run these files **in order**
-   `supabase/migrations/001_schema.sql` → `002_admin_security.sql` → `003_server_side_rules.sql` → `004_features_and_hardening.sql` → `005_client_portal.sql` → `006_client_extras.sql` → `007_weekly_report_cron.sql` (edit the project ref inside 007 first).
+   `supabase/migrations/001_schema.sql` → `002_admin_security.sql` → `003_server_side_rules.sql` → `004_features_and_hardening.sql` → `005_client_portal.sql` → `006_client_extras.sql` → `007_weekly_report_cron.sql` → `008_push_and_approvals.sql` → `009_schedule_suppliers_inventory_finance.sql` → `010_documents.sql` → `011_supplier_payments_performance.sql` → `012_project_whatsapp_group.sql` → `013_boq_quotes_changes_subcontracts_reminders.sql` → `014_project_finance_group.sql` → `015_progress_managers_only.sql` → `016_lock_payroll_and_cron_secret.sql` → `017_custody_returns.sql` → `018_plan_limits.sql` (حدود الباقات + حالة التقرير الأسبوعي) → `019_report_photos_rls.sql` (صلاحيات صور التقارير والإيصالات) → `020_expenses_total.sql` (دالة `expenses_total` لمجموع المصروفات) → `021_receipts_limit.sql` (رفع حد حجم الملف إلى 10MB في باكتَي `receipts` و`site-reports`).
+   (استبدل العنصر النائب `YOUR_PROJECT_REF` بمرجع مشروعك داخل 007 و008 و016 و018 أولاً — أو استخدم `scripts/bundle-migrations.mjs --ref <ref>` الذي يجمّعها ويستبدله تلقائياً.)
 3. Deploy the account-management function (needs the Supabase CLI):
    ```
    supabase login
@@ -20,7 +21,9 @@ Two experiences share one codebase:
    supabase functions deploy admin-users
    supabase functions deploy send-client-update
    supabase functions deploy send-weekly-report --no-verify-jwt
+   supabase functions deploy send-push --no-verify-jwt
    ```
+   `send-weekly-report` and `send-push` are called without a user JWT (by pg_cron and by a database trigger), so both need `--no-verify-jwt` — or set it once in `supabase/config.toml` (`verify_jwt = false` for those two functions) and deploy without the flag.
 4. Create the **first admin** (one time only). Authentication → Users → Add user (tick "Auto confirm"), copy its UUID, then in the SQL Editor:
    ```sql
    insert into public.profiles (id, full_name, role) values ('<UUID>', 'اسم المدير', 'admin');
@@ -66,7 +69,7 @@ Add a `vercel.json` rewrite if you see 404 on page refresh:
 
 - Forgot / change password (`/reset-password`, key button in the header or sidebar).
 - Project page `/admin/projects/:id`: stages, manual progress %, budget bar, stage history, photo gallery with download, reports, expenses, attendance.
-- Progress % can also be set by the engineer in the daily report (updates the project).
+- Progress % is set by managers only (migration 015); the engineer cannot change it from the daily report.
 - Budget alerts at 80% and 100% (notification to admins and project managers).
 - Notification bell (live via Realtime) + browser notifications while the app is open.
 - Audit log (admin only): expense decisions, payroll, projects, custody, accounts.
@@ -103,15 +106,47 @@ All free (no extra service). Every module can be switched off in `src/lib/featur
 | `schedule`  | Project timeline (Gantt bars, late = red); managers get a daily notification for milestones past their end date; the client sees a read-only timeline | project page → «الجدول الزمني», client home |
 | `inventory` | Materials per project: in / issue / waste, balance, low-stock alert, blocks issuing more than the balance                                             | project page → «المخزون»                    |
 | `suppliers` | Suppliers, rating, invoices and what is still owed                                                                                                    | sidebar → «الموردون»                        |
-| `finance`   | Per-project budget vs spent vs collected vs owed, CSV export, print, and a full JSON backup of all tables                                             | sidebar → «التقارير المالية»                |
+| `finance`   | Per-project budget vs spent vs collected vs owed, CSV export, print, and a ZIP backup of CSV tables (no photos/receipts)                              | sidebar → «التقارير المالية»                |
 | `contact`   | «تواصل عبر واتساب» button for the client (first assigned engineer who has a phone number in his profile)                                              | client home                                 |
 | `documents` | Documents (contracts, drawings) and before/after photos, hide/show per file; private bucket `project-docs` (10 MB per file)                           | project page → «المستندات», client home     |
 
-Not built: English interface (every screen would change; do it as a separate task), engineer performance dashboard.
+Not built: English interface (every screen would change; do it as a separate task).
 
 ### What would need a paid plan (none of it is required)
 
 - **E-mail to real clients**: a verified domain in Resend (about 10 USD per year). Without it the e-mails only reach the Resend account owner.
-- **Automatic daily database backups / point-in-time recovery**: Supabase Pro (25 USD per month). The free alternative is the JSON backup button in «التقارير المالية» (run it weekly).
+- **Automatic daily database backups / point-in-time recovery**: Supabase Pro (25 USD per month). The free alternative is the ZIP backup button in «التقارير المالية» (run it weekly) — a ZIP of CSV tables; photos and receipts are not included.
 - **Vercel Hobby** is for non-commercial use; a company site officially needs Vercel Pro (20 USD per month per member).
 - **Supabase Free** pauses a project after 7 days without any request; opening the site once a week avoids it, Pro removes the limit.
+
+## Plan limits
+
+Each company has one plan, stored in a single row of the `company_settings` table (migration 018): `plan` (`basic` / `pro` / `full`), `max_projects` and `max_users` (`NULL` = unlimited). The default is `full` with no limits, so existing projects are unaffected.
+
+| Plan  | Max projects | Max users |
+| ----- | ------------ | --------- |
+| basic | 3            | 10        |
+| pro   | 7            | 20        |
+| full  | unlimited    | unlimited |
+
+Enforcement is in the database, not only in the UI:
+
+- **Projects**: the `trg_project_limit` trigger on `projects` (migration 018) refuses a new project once the number of active projects reaches `max_projects`.
+- **Users**: the `admin-users` Edge Function counts active profiles before creating an account and returns 403 (`وصلت الشركة إلى الحد الأقصى لعدد المستخدمين في باقتها…`) when the limit is reached. Databases without migration 018 skip this check.
+- **Editing limits**: an admin changes them from the Settings page (`/admin/settings`); the `update_company_settings` RPC refuses a limit below the current count of active projects/users.
+- **New company setup**: `node scripts/new-company.mjs --plan basic|pro|full` writes the matching limits into `all-migrations.sql` (and `brand.ts`).
+
+## Weekly report checklist
+
+The weekly e-mail only reaches real clients when all of these are done:
+
+1. **Verified domain in Resend** (about 10–15 USD per year for the domain): without it Resend only delivers to the account owner's own e-mail.
+2. **Secrets** in Supabase (Edge Functions → Secrets): `RESEND_API_KEY`, `MAIL_FROM` (e.g. `Company <updates@yourdomain.com>` — the verified domain), `APP_URL` (your site URL).
+3. **Manual test**: call the function with the shared secret from the `cron_secret` table, e.g.
+   ```
+   curl -X POST https://<your-ref>.supabase.co/functions/v1/send-weekly-report \
+     -H "x-cron-secret: <value from cron_secret>" -H "Content-Type: application/json" -d '{}'
+   ```
+   It returns `{ week, sent, skipped, failed }`.
+4. **Check the log**: `select * from weekly_report_log where week_start = '<monday>';` — the `status` column is `sent` / `failed` / `pending`, with `resend_id` on success and `error` on failure. A failed week does **not** retry automatically; to retry, delete that week's row from `weekly_report_log` and invoke the function again.
+5. **Cron**: pg_cron (migration 007, locked with the secret in 016) runs it every Thursday; the function is idempotent per client per week.

@@ -16,7 +16,7 @@ SELECT cron.alter_job(
   (SELECT jobid FROM cron.job WHERE jobname = 'weekly-client-report'),
   command := $cmd$
   SELECT net.http_post(
-    url := 'https://rragdyhfitbckoznomxm.supabase.co/functions/v1/send-weekly-report',
+    url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-weekly-report',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (SELECT value FROM public.cron_secret WHERE id)),
     body := '{}'::jsonb);
   $cmd$);

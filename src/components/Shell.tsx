@@ -14,6 +14,7 @@ import {
   Moon,
   Receipt,
   ScrollText,
+  Settings,
   Sun,
   Users,
   Wallet,
@@ -76,6 +77,12 @@ const ADMIN_NAV: {
     to: "/admin/audit",
     label: "سجل التعديلات",
     icon: ScrollText,
+    adminOnly: true,
+  },
+  {
+    to: "/admin/settings",
+    label: "إعدادات الشركة",
+    icon: Settings,
     adminOnly: true,
   },
 ];
@@ -269,7 +276,7 @@ export function Shell() {
                 : profile?.full_name}
           </div>
           {!isClient && <SyncPill />}
-          {(isManager || isClient) && <NotificationBell />}
+          <NotificationBell />
           {!isManager && (
             <>
               {!IS_DEMO && (

@@ -90,10 +90,13 @@ Deno.serve(async (req) => {
       skipped++;
       continue;
     }
-    // Claim the week first (primary key conflict = already sent); release it if sending fails.
+    // Claim the week first (primary key conflict = already sent).
+    // حالة السجل: 'pending' أثناء الإرسال، ثم 'sent' أو 'failed' (migration 018).
+    // الأسبوع الفاشل يبقى 'failed' في السجل (ظاهر للمديرين) ولا يُعاد تلقائياً؛
+    // لإعادة المحاولة يدوياً: احذف صف ذلك الأسبوع من weekly_report_log ثم استدعِ الدالة من جديد.
     const claim = await admin
       .from("weekly_report_log")
-      .insert({ client_id: c.id, week_start: week });
+      .insert({ client_id: c.id, week_start: week, status: "pending" });
     if (claim.error) {
       skipped++;
       continue;
@@ -176,12 +179,29 @@ Deno.serve(async (req) => {
         html,
       }),
     });
-    if (r.ok) sent++;
-    else {
-      failed++;
+    if (r.ok) {
+      let resendId: string | null = null;
+      try {
+        const body = await r.json();
+        if (body && typeof body.id === "string") resendId = body.id;
+      } catch {
+        // Resend لم يرجع JSON — يبقى resend_id فارغاً
+      }
       await admin
         .from("weekly_report_log")
-        .delete()
+        .update({ status: "sent", resend_id: resendId })
+        .eq("client_id", c.id)
+        .eq("week_start", week);
+      sent++;
+    } else {
+      failed++;
+      const text = await r.text().catch(() => "");
+      await admin
+        .from("weekly_report_log")
+        .update({
+          status: "failed",
+          error: `HTTP ${r.status}: ${text.slice(0, 300)}`,
+        })
         .eq("client_id", c.id)
         .eq("week_start", week);
     }
