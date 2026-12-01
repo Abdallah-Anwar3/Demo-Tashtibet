@@ -16,6 +16,27 @@ const brandHtml = () => ({
 
 export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  build: {
+    rollupOptions: {
+      output: {
+        // Split the big vendors out of the main chunk so no single chunk
+        // trips Vite's 500 kB warning (the main chunk was ~687 kB).
+        manualChunks: {
+          "vendor-react": ["react", "react-dom", "react-router-dom"],
+          "vendor-supabase": ["@supabase/supabase-js"],
+          "vendor-query": ["@tanstack/react-query"],
+          "vendor-offline": ["dexie", "dexie-react-hooks"],
+          "vendor-ui": [
+            "lucide-react",
+            "clsx",
+            "tailwind-merge",
+            "zod",
+            "browser-image-compression",
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     brandHtml(),

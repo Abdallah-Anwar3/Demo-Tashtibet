@@ -11,8 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci
       - run: test -f public/push-sw.js || (echo "missing public/push-sw.js" && exit 1)
+      - name: Check SQL syntax
+        run: |
+          python3 -m pip install --break-system-packages -q pglast
+          python3 scripts/check-sql.py
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build

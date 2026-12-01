@@ -62,3 +62,6 @@ type FeatureKey =
   | "boq"; // المقايسة مقابل المنفَّذ والفعلي (migration 013)
 
 export const FEATURES: Record<FeatureKey, boolean> = PLANS[BRAND.plan];
+
+/** مصفوفة الميزات لكل باقة — مُصدَّرة للاختبارات فقط (السلوك نفسه بلا تغيير). */
+export const PLAN_FEATURES: Record<PlanId, Record<FeatureKey, boolean>> = PLANS;
