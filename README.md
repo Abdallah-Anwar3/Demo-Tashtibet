@@ -11,6 +11,15 @@ A progressive web app for running **interior-finishing projects**, in Arabic wit
 ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=flat-square&logo=pwa&logoColor=white)
 
+## Screenshots
+
+![Dashboard (manager view)](docs/screenshots/dashboard.webp)
+
+![Project detail](docs/screenshots/project.webp)
+
+![Engineer view](docs/screenshots/engineer.webp)
+
+![Client portal](docs/screenshots/client-project.webp)
 ## Three experiences, one codebase
 
 | Role                        | Route      | What they get                                                                                    |
