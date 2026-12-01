@@ -68,7 +68,7 @@ A progressive web app for running **interior-finishing projects**, in Arabic wit
 | UI              | React 18, TypeScript, Vite, Tailwind CSS, React Router, lucide-react                     |
 | Data fetching   | TanStack Query, Zod                                                                      |
 | Offline / PWA   | Dexie (IndexedDB), vite-plugin-pwa, Workbox                                              |
-| Backend         | Supabase: Postgres (21 SQL migrations), Auth, Storage, Realtime, Edge Functions, pg_cron |
+| Backend         | Supabase: Postgres (22 SQL migrations), Auth, Storage, Realtime, Edge Functions, pg_cron |
 | E-mail and push | Resend, Web Push (VAPID)                                                                 |
 | Hosting         | Vercel                                                                                   |
 

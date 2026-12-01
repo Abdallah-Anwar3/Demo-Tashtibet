@@ -1,9 +1,12 @@
 -- ============================================================
 -- ملف التحديثات الجديدة للمشاريع القائمة فقط
 -- للمشاريع القائمة فقط التي شغّلت 001–017 — لا تشغّلها على مشروع جديد،
--- فملفات 018–021 موجودة في supabase/migrations/ وتُشغَّل بالترتيب مع باقي الملفات.
+-- فملفات 018–022 موجودة في supabase/migrations/ وتُشغَّل بالترتيب مع باقي الملفات.
 --
--- قبل التشغيل: استبدل ieaoirypglvgmklorame بمرجع مشروعك
+-- بعد هذا الملف، شغّل supabase/migrations/022_vendor_plan_limits.sql أيضاً
+-- (يجعل الباقة هي المصدر الوحيد للحدود، ويمنع تعديل الحدود من التطبيق).
+--
+-- قبل التشغيل: استبدل YOUR_PROJECT_REF بمرجع مشروعك
 -- (Supabase → Project Settings → General → Reference ID).
 -- ============================================================
 
@@ -12,7 +15,7 @@
 -- - جدول company_settings: صف واحد يحدّد باقة الشركة وحدودها (عدد المشاريع / عدد المستخدمين).
 --   القيم NULL تعني بلا حد. الباقة الافتراضية 'full' بلا حدود (لا تكسر المشاريع القائمة).
 -- - دالة send_test_push للمدير لاختبار إشعارات الموبايل من زر «إرسال إشعار تجريبي».
--- - مهم: استبدل ieaoirypglvgmklorame بمرجع مشروعك قبل التشغيل
+-- - مهم: استبدل YOUR_PROJECT_REF بمرجع مشروعك قبل التشغيل
 --   (أو استخدم scripts/new-company.mjs / scripts/bundle-migrations.mjs فهما يستبدلانه تلقائياً).
 -- - لا يغيّر هذا الملف رابط الـ cron الأسبوعي؛ المشاريع القائمة تعيد تشغيل
 --   cron.alter_job من 016 بمرجعها الخاص (انظر SUPABASE_GUIDE.md).
@@ -130,7 +133,7 @@ CREATE TABLE IF NOT EXISTS public.push_delivery_log (
 ALTER TABLE public.push_delivery_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.push_delivery_log FROM anon, authenticated;
 
--- استبدل ieaoirypglvgmklorame بمرجع مشروعك قبل التشغيل.
+-- استبدل YOUR_PROJECT_REF بمرجع مشروعك قبل التشغيل.
 -- هذه هي النسخة التي تعمل بها المشاريع القائمة (لأن 008 القديم سبق أن شُغّل عندها)،
 -- فهي تستبدل دالة الـ trigger القديمة بنسخة تسجّل الفشل بدل ابتلاعه بصمت.
 CREATE OR REPLACE FUNCTION public.trg_notification_push() RETURNS trigger
@@ -138,7 +141,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
   BEGIN
     PERFORM net.http_post(
-      url := 'https://ieaoirypglvgmklorame.supabase.co/functions/v1/send-push',
+      url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/send-push',
       headers := '{"Content-Type": "application/json"}'::jsonb,
       body := jsonb_build_object('id', NEW.id));
   EXCEPTION WHEN OTHERS THEN
@@ -262,4 +265,5 @@ GRANT EXECUTE ON FUNCTION public.expenses_total(uuid, uuid, text, text, timestam
 
 UPDATE storage.buckets SET file_size_limit = 10485760
 WHERE id IN ('receipts', 'site-reports');
+
 

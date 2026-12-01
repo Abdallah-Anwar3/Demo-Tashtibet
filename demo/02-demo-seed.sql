@@ -154,15 +154,18 @@ BEGIN
 END $$;
 
 -- Wipes every demo user and all business data, then seeds again. Refuses to run outside the demo project.
+-- مهم: ترتيب الخطوات: الـ TRUNCATE أولاً ثم DELETE FROM auth.users.
+-- العكس كان يفشل: حذف auth.users بيحاول يحذف profiles تبعاً (CASCADE) لكن
+-- stock_moves.moved_by بيشاور على profiles من غير CASCADE فالعملية كلها بتتوقف (23503).
 CREATE OR REPLACE FUNCTION public.demo_reset() RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, auth, extensions AS $$
 DECLARE t text;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.demo_marker) THEN RAISE EXCEPTION 'not a demo database'; END IF;
-  DELETE FROM auth.users;
   FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('cron_secret', 'demo_marker') LOOP
     EXECUTE format('TRUNCATE TABLE public.%I RESTART IDENTITY CASCADE', t);
   END LOOP;
+  DELETE FROM auth.users;
   PERFORM public.demo_seed();
 END $$;
 REVOKE ALL ON FUNCTION public.demo_seed(), public.demo_reset() FROM PUBLIC, anon, authenticated;
